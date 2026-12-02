@@ -1,0 +1,40 @@
+
+name: TouchOS Build
+
+on:
+  push:
+    paths:
+      - 'touchos-v2.zip'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip cmake gcc-arm-none-eabi libnewlib-arm-none-eabi build-essential
+          unzip -q touchos-v2.zip -d extracted
+
+      - name: Install Pico SDK
+        run: |
+          git clone --depth 1 --branch 2.1.1 https://github.com/raspberrypi/pico-sdk "$HOME/pico-sdk"
+          git -C "$HOME/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+
+      - name: Compile TouchOS
+        working-directory: extracted/rp2040-touch-os-v2
+        run: |
+          export PICO_SDK_PATH="$HOME/pico-sdk"
+          cmake -B build-fw -S .
+          cmake --build build-fw -j$(nproc)
+
+      - name: Upload UF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: TouchOS-UF2
+          path: extracted/rp2040-touch-os-v2/build-fw/touchos.uf2
